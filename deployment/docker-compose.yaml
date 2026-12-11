@@ -66,6 +66,16 @@ services:
       - VISITOR_TTL=${VISITOR_TTL:-36000000}
       - API_TOKEN=${API_TOKEN:-}
     restart: unless-stopped
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    environment:
+      - DOCKER_API_VERSION=1.44
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Poll Docker Hub every 60s for a new digest on :0.0.1, recreate only el_nino, and remove old images
+    command: --interval 60 --cleanup el_nino
 networks:
   # create a lavalink network you can add other containers to, to give them access to Lavalink
   lavalink:
