@@ -15,7 +15,7 @@ defmodule ElNino.SongManager do
 
   @impl true
   def init([guild_id]) do
-    {:ok, %{guild_id: guild_id, status: :not_connected, song: nil, timer_ref: nil}}
+    {:ok, %{guild_id: guild_id, status: :not_connected, song: nil, retries: 0, timer_ref: nil}}
   end
 
   def play(song, guild_id) do
@@ -76,7 +76,7 @@ defmodule ElNino.SongManager do
 
         reply_and_update(
           {:ok, "Connecting to voice channel."},
-          %{state | status: :connecting, song: song},
+          %{state | status: :connecting, song: song, retries: 0},
           guild_id
         )
 
@@ -91,7 +91,7 @@ defmodule ElNino.SongManager do
 
         reply_and_update(
           {:ok, "Song is now playing."},
-          %{state | status: :playing, song: song},
+          %{state | status: :playing, song: song, retries: 0},
           guild_id
         )
 
@@ -120,7 +120,7 @@ defmodule ElNino.SongManager do
 
         reply_and_update(
           {:ok, "Connecting to voice channel."},
-          %{state | status: :connecting, song: track},
+          %{state | status: :connecting, song: track, retries: 0},
           guild_id
         )
 
@@ -139,7 +139,7 @@ defmodule ElNino.SongManager do
 
         reply_and_update(
           {:ok, "Song is now playing."},
-          %{state | status: :playing, song: track},
+          %{state | status: :playing, song: track, retries: 0},
           guild_id
         )
 
@@ -199,7 +199,7 @@ defmodule ElNino.SongManager do
 
     reply_and_update(
       {:ok, "Left voice channel."},
-      %{state | status: :leaving, song: nil},
+      %{state | status: :leaving, song: nil, retries: 0},
       guild_id
     )
   end
@@ -252,7 +252,7 @@ defmodule ElNino.SongManager do
     end
 
     noreply_and_update(
-      %{state | status: :not_connected, song: nil},
+      %{state | status: :not_connected, song: nil, retries: 0},
       guild_id
     )
   end
@@ -310,7 +310,7 @@ defmodule ElNino.SongManager do
 
             reply_and_update(
               {:ok, "No more songs in the queue."},
-              %{state | status: :waiting, song: nil},
+              %{state | status: :waiting, song: nil, retries: 0},
               guild_id
             )
 
@@ -325,7 +325,7 @@ defmodule ElNino.SongManager do
 
             reply_and_update(
               {:ok, "Playing next song."},
-              %{state | status: :playing, song: next_song},
+              %{state | status: :playing, song: next_song, retries: 0},
               guild_id
             )
         end
@@ -378,7 +378,7 @@ defmodule ElNino.SongManager do
 
         reply_and_update(
           {:ok, "All songs skipped."},
-          %{state | status: :waiting, song: nil},
+          %{state | status: :waiting, song: nil, retries: 0},
           guild_id
         )
 
@@ -387,7 +387,7 @@ defmodule ElNino.SongManager do
 
         reply_and_update(
           {:ok, "Can't skip because bot is not playing or paused."},
-          %{state | status: :waiting, song: nil},
+          %{state | status: :waiting, song: nil, retries: 0},
           guild_id
         )
     end
