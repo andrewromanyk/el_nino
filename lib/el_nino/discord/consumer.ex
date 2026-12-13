@@ -82,7 +82,7 @@ defmodule ElNino.Consumer do
     end
   end
 
-  defp register_all_commands_guild(guild_id) do
+  def register_all_commands_guild(guild_id) do
     case ApplicationCommand.bulk_overwrite_guild_commands(
            guild_id,
            @commands |> Enum.map(& &1.definition())
