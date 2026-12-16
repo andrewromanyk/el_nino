@@ -205,59 +205,6 @@ defmodule ElNino.SongManager do
   end
 
   @impl true
-  def handle_cast({:disconnected, guild_id}, state) do
-    Logger.info(
-      "SongManager: Bot has been disconnected from the voice channel for Guild #{guild_id}."
-    )
-
-    ElNino.Lavalink.Client.destroy_player(
-      :persistent_term.get(:lavalink_session_id),
-      guild_id
-    )
-
-    :ets.delete(:voice_states, guild_id)
-    ElNino.SongQueue.clear(guild_id)
-
-    case state.status do
-      :leaving ->
-        Logger.info(
-          "SongManager: Bot was leaving the voice channel for Guild #{guild_id}. No further action needed."
-        )
-
-      :leaving_timeout ->
-        Logger.info(
-          "SongManager: Bot was inactive and left the voice channel for Guild #{guild_id}."
-        )
-
-        if channel = ElNino.Discord.Common.get_last_channel_of_interaction(state.guild_id) do
-          ElNino.Response.message_with_embed(
-            channel,
-            ElNino.Embeds.one_liner_author(
-              "Bot has been inactive for 10 minutes and has left the voice channel."
-            )
-          )
-        end
-
-      _ ->
-        Logger.info(
-          "SongManager: Bot was forefully disconnected from the voice channel for Guild #{guild_id}. Cleaning up."
-        )
-
-        if channel = ElNino.Discord.Common.get_last_channel_of_interaction(state.guild_id) do
-          ElNino.Response.message_with_embed(
-            channel,
-            ElNino.Embeds.one_liner_author("Bot has been kicked from the voice channel.")
-          )
-        end
-    end
-
-    noreply_and_update(
-      %{state | status: :not_connected, song: nil, retries: 0},
-      guild_id
-    )
-  end
-
-  @impl true
   def handle_call({:handle_load_failed, guild_id}, from, %{status: :playing, song: song} = state) do
     retries = Map.get(state, :retries, 0)
 
@@ -402,6 +349,59 @@ defmodule ElNino.SongManager do
     )
 
     reply_and_update({:ok, "Volume set to #{volume}."}, state, guild_id)
+  end
+
+  @impl true
+  def handle_cast({:disconnected, guild_id}, state) do
+    Logger.info(
+      "SongManager: Bot has been disconnected from the voice channel for Guild #{guild_id}."
+    )
+
+    ElNino.Lavalink.Client.destroy_player(
+      :persistent_term.get(:lavalink_session_id),
+      guild_id
+    )
+
+    :ets.delete(:voice_states, guild_id)
+    ElNino.SongQueue.clear(guild_id)
+
+    case state.status do
+      :leaving ->
+        Logger.info(
+          "SongManager: Bot was leaving the voice channel for Guild #{guild_id}. No further action needed."
+        )
+
+      :leaving_timeout ->
+        Logger.info(
+          "SongManager: Bot was inactive and left the voice channel for Guild #{guild_id}."
+        )
+
+        if channel = ElNino.Discord.Common.get_last_channel_of_interaction(state.guild_id) do
+          ElNino.Response.message_with_embed(
+            channel,
+            ElNino.Embeds.one_liner_author(
+              "Bot has been inactive for 10 minutes and has left the voice channel."
+            )
+          )
+        end
+
+      _ ->
+        Logger.info(
+          "SongManager: Bot was forefully disconnected from the voice channel for Guild #{guild_id}. Cleaning up."
+        )
+
+        if channel = ElNino.Discord.Common.get_last_channel_of_interaction(state.guild_id) do
+          ElNino.Response.message_with_embed(
+            channel,
+            ElNino.Embeds.one_liner_author("Bot has been kicked from the voice channel.")
+          )
+        end
+    end
+
+    noreply_and_update(
+      %{state | status: :not_connected, song: nil, retries: 0},
+      guild_id
+    )
   end
 
   @impl true
