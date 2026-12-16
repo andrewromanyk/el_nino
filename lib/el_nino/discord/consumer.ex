@@ -1,8 +1,6 @@
 defmodule ElNino.Consumer do
   @behaviour Nostrum.Consumer
 
-  @servers [966_052_378_023_444_560, 1_399_293_262_249_852_989, 696_639_042_217_050_112]
-
   require Logger
 
   alias Nostrum.Struct.Interaction
@@ -19,13 +17,10 @@ defmodule ElNino.Consumer do
     ElNino.Commands.CreateManagerChannel
   ]
 
-  # Registering all slash commands on bot ready event
-  # TODO: Redo to register only when needed
+  # Registering all slash commands globally on bot ready event
   def handle_event({:READY, _, _}) do
-    ApplicationCommand.bulk_overwrite_global_commands([])
-    Enum.each(@servers, fn guild_id -> register_all_commands_guild(guild_id) end)
+    register_all_commands_global()
     Nostrum.Api.Self.update_status(:online, {:custom, "/play"})
-    # register_all_commands_global()
   end
 
   def handle_event({:MESSAGE_CREATE, _message, _ws_state} = event) do
