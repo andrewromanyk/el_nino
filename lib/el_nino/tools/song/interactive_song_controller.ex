@@ -38,24 +38,45 @@ defmodule ElNino.InteractiveSongController do
 
   @impl true
   def init(guild_id) do
-    {:ok, guild_id}
+    {:ok, %{guild_id: guild_id, message_id: nil}}
   end
 
   @impl true
-  def handle_cast({:update_state, playback_state}, guild_id) do
-    case ElNino.ChannelStore.get(guild_id) do
-      {:ok, channel_id} ->
-        {:ok, %Nostrum.Struct.Message{id: id}} = ensure_one_message(channel_id)
+  def handle_cast({:update_state, playback_state}, %{guild_id: guild_id, message_id: message_id} = state) do
+    new_message_id =
+      case ElNino.ChannelStore.get(guild_id) do
+        {:ok, channel_id} ->
+          embeds = build_embeds(guild_id, playback_state)
 
-        Logger.info(
-          "Retrieved message #{id} from channel #{channel_id} for guild #{guild_id}. Updating message with current state."
-        )
+          components =
+            build_components(disable_components(playback_state), style_components(playback_state))
 
-        embeds = build_embeds(guild_id, playback_state)
+          edit_or_ensure(channel_id, message_id, embeds, components)
 
-        components =
-          build_components(disable_components(playback_state), style_components(playback_state))
+        {:error, reason} ->
+          Logger.error(
+            "Error retrieving manager channel for guild #{guild_id}. Reason: #{inspect(reason)}"
+          )
 
+          message_id
+
+        :not_found ->
+          Logger.info("No manager channel found for guild #{guild_id}")
+          message_id
+      end
+
+    {:noreply, %{state | message_id: new_message_id}}
+  end
+
+  @impl true
+  def handle_cast(:terminate, %{guild_id: guild_id} = state) do
+    Logger.info("Terminating InteractiveSongController for guild #{guild_id}.")
+    {:stop, :normal, state}
+  end
+
+  defp edit_or_ensure(channel_id, nil, embeds, components) do
+    case ensure_one_message(channel_id) do
+      {:ok, %Nostrum.Struct.Message{id: id}} ->
         {:ok, _} =
           Nostrum.Api.Message.edit(channel_id, id,
             content: "",
@@ -63,22 +84,25 @@ defmodule ElNino.InteractiveSongController do
             components: components
           )
 
-      {:error, reason} ->
-        Logger.error(
-          "Error retrieving manager channel for guild #{guild_id}. Reason: #{inspect(reason)}"
-        )
+        id
 
-      :not_found ->
-        Logger.info("No manager channel found for guild #{guild_id}")
+      {:error, _} ->
+        nil
     end
-
-    {:noreply, guild_id}
   end
 
-  @impl true
-  def handle_cast(:terminate, guild_id) do
-    Logger.info("Terminating InteractiveSongController for guild #{guild_id}.")
-    {:stop, :normal, guild_id}
+  defp edit_or_ensure(channel_id, message_id, embeds, components) do
+    case Nostrum.Api.Message.edit(channel_id, message_id,
+           content: "",
+           embeds: embeds,
+           components: components
+         ) do
+      {:ok, _} ->
+        message_id
+
+      {:error, _} ->
+        edit_or_ensure(channel_id, nil, embeds, components)
+    end
   end
 
   defp build_embeds(guild_id, state) do
