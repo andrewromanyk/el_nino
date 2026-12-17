@@ -241,7 +241,12 @@ defmodule ElNino.InteractiveSongController do
           },
           %{type: 2, style: skip_style, custom_id: "music_skip", label: "Skip", disabled: skip?},
           %{type: 2, style: skip_all_style, custom_id: "music_skip_all", label: "Skip All", disabled: skip_all?},
-          %{type: 2, style: repeat_style, custom_id: "music_repeat", label: "Repeat", disabled: repeat?},
+          %{type: 2, style: repeat_style, custom_id: "music_repeat", label: "Repeat", disabled: repeat?}
+        ]
+      },
+      %{
+        type: 1,
+        components: [
           %{type: 2, style: 1, custom_id: "music_add", label: "Add Song", disabled: add?}
         ]
       }
