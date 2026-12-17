@@ -67,6 +67,21 @@ defmodule ElNino.Handlers.Controller do
   end
 
   def handle_event(
+      {:INTERACTION_CREATE,
+        %Nostrum.Struct.Interaction{
+          type: 3,
+          data: %{custom_id: "music_repeat"},
+          guild_id: guild_id
+        } = interaction, _ws_state}
+    ) do
+    ElNino.SongManager.toggle_repeat(guild_id)
+
+    Nostrum.Api.Interaction.create_response(interaction, %{
+      type: 6
+    })
+  end
+
+  def handle_event(
         {:INTERACTION_CREATE,
          %Nostrum.Struct.Interaction{
            type: 3,

@@ -15,7 +15,7 @@ defmodule ElNino.SongManager do
 
   @impl true
   def init([guild_id]) do
-    {:ok, %{guild_id: guild_id, status: :not_connected, song: nil, retries: 0, timer_ref: nil}}
+    {:ok, %{guild_id: guild_id, status: :not_connected, song: nil, repeat: false, retries: 0, timer_ref: nil}}
   end
 
   def play(song, guild_id) do
@@ -44,6 +44,10 @@ defmodule ElNino.SongManager do
 
   def skip_all(guild_id) do
     GenServer.call(via_guild_manager_registry(guild_id), {:skip_all, guild_id})
+  end
+
+  def toggle_repeat(guild_id) do
+    GenServer.call(via_guild_manager_registry(guild_id), {:toggle_repeat, guild_id})
   end
 
   def volume(volume, guild_id) do
@@ -245,36 +249,54 @@ defmodule ElNino.SongManager do
       :playing ->
         Logger.info("SongManager: Received play_next command. Playing next song.")
 
-        case ElNino.SongQueue.pop(guild_id) do
-          nil ->
-            Logger.info("SongManager: No more songs in the queue. Waiting for new songs.")
+        if state.repeat and not is_nil(state.song) do
+          Logger.info(
+            "SongManager: Repeat is enabled. Replaying current song and leaving the queue intact."
+          )
 
-            ElNino.Lavalink.Client.update_player(
-              :persistent_term.get(:lavalink_session_id),
-              guild_id,
-              encoded_track: nil
-            )
+          ElNino.Lavalink.Client.update_player(
+            :persistent_term.get(:lavalink_session_id),
+            guild_id,
+            encoded_track: state.song
+          )
 
-            reply_and_update(
-              {:ok, "No more songs in the queue."},
-              %{state | status: :waiting, song: nil, retries: 0},
-              guild_id
-            )
+          reply_and_update(
+            {:ok, "Repeating current song."},
+            %{state | status: :playing, retries: 0},
+            guild_id
+          )
+        else
+          case ElNino.SongQueue.pop(guild_id) do
+            nil ->
+              Logger.info("SongManager: No more songs in the queue. Waiting for new songs.")
 
-          next_song ->
-            Logger.info("SongManager: Playing next song from queue: #{next_song}.")
+              ElNino.Lavalink.Client.update_player(
+                :persistent_term.get(:lavalink_session_id),
+                guild_id,
+                encoded_track: nil
+              )
 
-            ElNino.Lavalink.Client.update_player(
-              :persistent_term.get(:lavalink_session_id),
-              guild_id,
-              encoded_track: next_song
-            )
+              reply_and_update(
+                {:ok, "No more songs in the queue."},
+                %{state | status: :waiting, song: nil, retries: 0},
+                guild_id
+              )
 
-            reply_and_update(
-              {:ok, "Playing next song."},
-              %{state | status: :playing, song: next_song, retries: 0},
-              guild_id
-            )
+            next_song ->
+              Logger.info("SongManager: Playing next song from queue: #{next_song}.")
+
+              ElNino.Lavalink.Client.update_player(
+                :persistent_term.get(:lavalink_session_id),
+                guild_id,
+                encoded_track: next_song
+              )
+
+              reply_and_update(
+                {:ok, "Playing next song."},
+                %{state | status: :playing, song: next_song, retries: 0},
+                guild_id
+              )
+          end
         end
 
       :not_connected ->
@@ -349,6 +371,17 @@ defmodule ElNino.SongManager do
     )
 
     reply_and_update({:ok, "Volume set to #{volume}."}, state, guild_id)
+  end
+
+  @impl true
+  def handle_call({:toggle_repeat, guild_id}, _from, %{repeat: repeat} = state) do
+    Logger.info("SongManager: Repeat toggled to #{not repeat} for guild #{guild_id}.")
+
+    reply_and_update(
+      {:ok, "Repeat is now #{if repeat, do: "disabled", else: "enabled"}."},
+      %{state | repeat: not repeat},
+      guild_id
+    )
   end
 
   @impl true
@@ -431,7 +464,7 @@ defmodule ElNino.SongManager do
 
   @impl true
   def handle_cast(:terminate, state) do
-    ElNino.InteractiveSongController.update_state(state.guild_id, {:not_connected, nil})
+    ElNino.InteractiveSongController.update_state(state.guild_id, {:not_connected, nil, false})
     ElNino.InteractiveSongController.terminate(state.guild_id)
 
     {:stop, :normal, nil}
@@ -448,7 +481,7 @@ defmodule ElNino.SongManager do
 
     ElNino.InteractiveSongController.update_state(
       guild_id,
-      {updated_state.status, updated_state.song}
+      {updated_state.status, updated_state.song, updated_state.repeat}
     )
 
     {:reply, response, updated_state}
@@ -459,7 +492,7 @@ defmodule ElNino.SongManager do
 
     ElNino.InteractiveSongController.update_state(
       guild_id,
-      {updated_state.status, updated_state.song}
+      {updated_state.status, updated_state.song, updated_state.repeat}
     )
 
     {:noreply, updated_state}

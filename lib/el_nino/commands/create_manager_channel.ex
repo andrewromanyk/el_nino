@@ -109,6 +109,6 @@ defmodule ElNino.Commands.CreateManagerChannel do
       type: 11
     })
 
-    ElNino.InteractiveSongController.update_state(guild_id, {:not_connected, nil})
+    ElNino.InteractiveSongController.update_state(guild_id, {:not_connected, nil, false})
   end
 end

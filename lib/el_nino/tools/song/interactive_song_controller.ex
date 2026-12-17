@@ -107,7 +107,7 @@ defmodule ElNino.InteractiveSongController do
 
   defp build_embeds(guild_id, state) do
     case state do
-      {:not_connected, _} ->
+      {:not_connected, _, _} ->
         [
           ElNino.Embeds.two_liner_author_description(
             "Bot is not connected to a voice channel.",
@@ -115,7 +115,7 @@ defmodule ElNino.InteractiveSongController do
           )
         ]
 
-      {:connecting, _} ->
+      {:connecting, _, _} ->
         [
           ElNino.Embeds.two_liner_author_description(
             "Bot is connecting to a voice channel.",
@@ -123,7 +123,7 @@ defmodule ElNino.InteractiveSongController do
           )
         ]
 
-      {:waiting, _} ->
+      {:waiting, _, _} ->
         [
           ElNino.Embeds.two_liner_author_description(
             "Bot is waiting for a song to be added to the queue.",
@@ -131,7 +131,7 @@ defmodule ElNino.InteractiveSongController do
           )
         ]
 
-      {:leaving, _} ->
+      {:leaving, _, _} ->
         [
           ElNino.Embeds.two_liner_author_description(
             "Bot is leaving the voice channel.",
@@ -139,7 +139,7 @@ defmodule ElNino.InteractiveSongController do
           )
         ]
 
-      {:leaving_timeout, _} ->
+      {:leaving_timeout, _, _} ->
         [
           ElNino.Embeds.two_liner_author_description(
             "Bot has been inactive and left the voice channel.",
@@ -147,7 +147,7 @@ defmodule ElNino.InteractiveSongController do
           )
         ]
 
-      {:playing, song_payload} ->
+      {:playing, song_payload, _repeat} ->
         Logger.info(
           "Bot is playing a song in guild #{guild_id}. Updating message with current song."
         )
@@ -165,7 +165,7 @@ defmodule ElNino.InteractiveSongController do
           )
         ]
 
-      {:paused, song_payload} ->
+      {:paused, song_payload, _repeat} ->
         Logger.info("Bot is paused in guild #{guild_id}. Updating message with current song.")
         song = ElNino.Lavalink.Client.decode_track(song_payload)["info"]
 
@@ -214,7 +214,13 @@ defmodule ElNino.InteractiveSongController do
     end
   end
 
-  defp build_components([pause?, resume?, skip?, add?, skip_all?], [pause_style, resume_style, skip_style, skip_all_style]) do
+  defp build_components([pause?, resume?, skip?, add?, skip_all?, repeat?], [
+         pause_style,
+         resume_style,
+         skip_style,
+         skip_all_style,
+         repeat_style
+       ]) do
     [
       %{
         type: 1,
@@ -235,6 +241,7 @@ defmodule ElNino.InteractiveSongController do
           },
           %{type: 2, style: skip_style, custom_id: "music_skip", label: "Skip", disabled: skip?},
           %{type: 2, style: skip_all_style, custom_id: "music_skip_all", label: "Skip All", disabled: skip_all?},
+          %{type: 2, style: repeat_style, custom_id: "music_repeat", label: "Repeat", disabled: repeat?},
           %{type: 2, style: 1, custom_id: "music_add", label: "Add Song", disabled: add?}
         ]
       }
@@ -243,15 +250,23 @@ defmodule ElNino.InteractiveSongController do
 
   defp disable_components(state) do
     case state do
-      {:not_connected, _} ->    [true,  true,   true,   false, true]
-      {:connecting, _} ->       [true,  true,   true,   false, true]
-      {:waiting, _} ->          [true,  true,   true,   false, true]
-      {:playing, _} ->          [false, true,   false,  false, false]
-      {:paused, _} ->           [true,  false,  false,  false, false]
-      {:leaving, _} ->          [true,  true,   true,   false, true]
-      {:leaving_timeout, _} ->  [true,  true,   true,   false, true]
+      {:not_connected, _, _} ->   [true,  true,   true,   false, true,  true]
+      {:connecting, _, _} ->      [true,  true,   true,   false, true,  true]
+      {:waiting, _, _} ->         [true,  true,   true,   false, true,  true]
+      {:playing, _, _repeat?} ->  [false, true,   false,  false, false, false]
+      {:paused, _, _repeat?} ->   [true,  false,  false,  false, false, false]
+      {:leaving, _, _} ->         [true,  true,   true,   false, true,  true]
+      {:leaving_timeout, _, _} -> [true,  true,   true,   false, true,  true]
     end
   end
 
-  defp style_components(_state), do: [2, 2, 2, 2]
+  defp style_components(state) do
+    repeat_style =
+      case state do
+        {status, _, true} when status in [:playing, :paused] -> 3
+        _ -> 2
+      end
+
+    [2, 2, 2, 2, repeat_style]
+  end
 end
