@@ -11,10 +11,9 @@ plugins:
     allowDirectPlaylistIds: true
     clients:
       - MUSIC
-      - TV
+      - TVHTML5_SIMPLY
       - ANDROID_VR
       - WEB
-      - WEBEMBEDDED
     oauth:
       enabled: true
       refreshToken: "${YT_OAUTH_TOKEN}"
@@ -24,9 +23,8 @@ plugins:
       url: "https://cipher.kikkia.dev/"
 lavalink:
   plugins:
-    - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
-      repository: "https://maven.lavalink.dev/snapshots"
-      snapshot: true
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+      repository: "https://maven.lavalink.dev/releases"
   server:
     password: "youshallnotpass"
     sources:

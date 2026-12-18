@@ -55,7 +55,7 @@ defmodule ElNino.Embeds do
 
   def one_liner_author(text, color \\ Colors.info_color()) do
     %Embed{}
-    |> Embed.put_author(text, nil, nil)
+    |> Embed.put_author(String.slice(text, 0, 256), nil, nil)
     |> Embed.put_color(color)
   end
 

@@ -96,7 +96,7 @@ defmodule ElNino.Lavalink.Socket do
 
         ElNino.InteractiveSongController.notify(
           String.to_integer(guild_id_str),
-          "Could not play track '#{track["info"]["title"]}'. Reason: #{exception["message"] || "unknown"}"
+          "Could not play track '#{track["info"]["title"]}'. Reason: #{first_line(exception["message"] || "unknown")}"
         )
 
         {:ok, state}
@@ -128,4 +128,9 @@ defmodule ElNino.Lavalink.Socket do
         {:ok, state}
     end
   end
+
+  defp first_line(text) when is_binary(text),
+    do: text |> String.split("\n") |> List.first() |> String.slice(0, 200)
+
+  defp first_line(_), do: "unknown"
 end
