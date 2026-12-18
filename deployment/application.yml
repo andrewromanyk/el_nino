@@ -17,8 +17,6 @@ plugins:
     oauth:
       enabled: true
       refreshToken: "${YT_OAUTH_TOKEN}"
-    remotePot:
-      url: "${POTTER_ENDPOINT}"
     remoteCipher:
       url: "https://cipher.kikkia.dev/"
 lavalink:

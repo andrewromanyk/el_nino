@@ -11,14 +11,11 @@ services:
       - SERVER_PORT=2333
       - LAVALINK_SERVER_PASSWORD=youshallnotpass
       - YT_OAUTH_TOKEN=${YT_OAUTH_TOKEN}
-      - POTTER_ENDPOINT=http://webpo:8080
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml
       # - ./plugins:/opt/Lavalink/plugins
     networks:
       - lavalink
-    depends_on:
-      - webpo
     expose:
       # lavalink exposes port 2333 to connect to for other containers (this is for documentation purposes only)
       - 2333
@@ -43,29 +40,6 @@ services:
       - lavalink
     volumes:
       - bot-data:/release/storage
-  webpo:
-    container_name: webpo
-    image: ghcr.io/ashton045/webpo-generator:sha-421ecfe
-    build:
-      context: .
-      dockerfile: Dockerfile
-    networks:
-      - lavalink
-    ports:
-      - "${PORT:-8080}:${PORT:-8080}"
-    environment:
-      - NODE_ENV=production
-      - HOST=${HOST:-::}
-      - PORT=${PORT:-8080}
-      - WORKERS=${WORKERS:-1}
-      - QUEUE_SIZE=${QUEUE_SIZE:-32}
-      - MAX_PENDING_REQUESTS=${MAX_PENDING_REQUESTS:-256}
-      - REQUEST_TIMEOUT=${REQUEST_TIMEOUT:-30000}
-      - CACHE_SIZE=${CACHE_SIZE:-100}
-      - CACHE_TTL=${CACHE_TTL:-300000}
-      - VISITOR_TTL=${VISITOR_TTL:-36000000}
-      - API_TOKEN=${API_TOKEN:-}
-    restart: unless-stopped
   watchtower:
     image: containrrr/watchtower:latest
     container_name: watchtower
