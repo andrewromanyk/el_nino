@@ -72,7 +72,15 @@ defmodule ElNino.Embeds do
     |> Embed.put_color(color)
   end
 
-  def current_song_embed(title, uri, author, artwork_url, length, text \\ "Currently playing") do
+  def current_song_embed(
+        title,
+        uri,
+        author,
+        artwork_url,
+        length,
+        text \\ "Currently playing",
+        thread_url \\ nil
+      ) do
     %Embed{}
     |> Embed.put_author(text, nil, nil)
     |> Embed.put_title(title)
@@ -82,9 +90,10 @@ defmodule ElNino.Embeds do
     |> Embed.put_field("Length", ElNino.Common.ms_to_str(length), true)
     |> Embed.put_color(Colors.info_color())
     |> Embed.put_thumbnail(artwork_url)
+    |> put_thread_link(thread_url)
   end
 
-  def queue_embed(queue, thread_url \\ nil, color \\ Colors.warn_color()) do
+  def queue_embed(queue, color \\ Colors.warn_color()) do
     embed =
       case queue do
         [] ->
@@ -145,12 +154,12 @@ defmodule ElNino.Embeds do
           end
       end
 
-    put_thread_link(embed, thread_url)
+    embed
   end
 
-  defp put_thread_link(embed, nil), do: embed
+  def put_thread_link(embed, nil), do: embed
 
-  defp put_thread_link(embed, thread_url) do
+  def put_thread_link(embed, thread_url) do
     Embed.put_field(embed, "", "[Commands Thread](#{thread_url})", false)
   end
 end

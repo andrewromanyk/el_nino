@@ -83,9 +83,18 @@ defmodule ElNino.InteractiveSongController do
   def handle_cast({:notify, text}, state) do
     case ensure_thread(state.guild_id) do
       {:ok, thread_id} ->
-        case Nostrum.Api.Message.create(thread_id, %{content: text}) do
+        embed = ElNino.Embeds.one_liner_author(text)
+
+        case Nostrum.Api.Message.create(thread_id, %{embeds: [embed]}) do
           {:ok, _} ->
             :ok
+
+          {:error, %Nostrum.Error.ApiError{status_code: 404}} ->
+            Logger.warning(
+              "Commands thread #{thread_id} for guild #{state.guild_id} no longer exists. Creating a new one."
+            )
+
+            recreate_and_notify(state.guild_id, embed)
 
           {:error, reason} ->
             Logger.error(
@@ -98,6 +107,18 @@ defmodule ElNino.InteractiveSongController do
     end
 
     {:noreply, state}
+  end
+
+  defp recreate_and_notify(guild_id, embed) do
+    with {:ok, thread_id} <- create_thread(guild_id),
+         {:ok, _} <- Nostrum.Api.Message.create(thread_id, %{embeds: [embed]}) do
+      :ok
+    else
+      error ->
+        Logger.error(
+          "Failed to recreate commands thread for guild #{guild_id}: #{inspect(error)}"
+        )
+    end
   end
 
   defp edit_or_ensure(channel_id, nil, embeds, components) do
@@ -141,6 +162,7 @@ defmodule ElNino.InteractiveSongController do
             "Bot is not connected to a voice channel.",
             "Use the `/play` command to start playing music."
           )
+          |> ElNino.Embeds.put_thread_link(thread_url)
         ]
 
       {:connecting, _, _} ->
@@ -149,6 +171,7 @@ defmodule ElNino.InteractiveSongController do
             "Bot is connecting to a voice channel.",
             "Please wait while the bot connects."
           )
+          |> ElNino.Embeds.put_thread_link(thread_url)
         ]
 
       {:waiting, _, _} ->
@@ -157,6 +180,7 @@ defmodule ElNino.InteractiveSongController do
             "Bot is waiting for a song to be added to the queue.",
             "Please add a song using the `/play` command."
           )
+          |> ElNino.Embeds.put_thread_link(thread_url)
         ]
 
       {:leaving, _, _} ->
@@ -165,6 +189,7 @@ defmodule ElNino.InteractiveSongController do
             "Bot is leaving the voice channel.",
             "No further action is needed."
           )
+          |> ElNino.Embeds.put_thread_link(thread_url)
         ]
 
       {:leaving_timeout, _, _} ->
@@ -173,6 +198,7 @@ defmodule ElNino.InteractiveSongController do
             "Bot has been inactive and left the voice channel.",
             "No further action is needed."
           )
+          |> ElNino.Embeds.put_thread_link(thread_url)
         ]
 
       {:playing, song_payload, _repeat} ->
@@ -183,13 +209,15 @@ defmodule ElNino.InteractiveSongController do
         song = ElNino.Lavalink.Client.decode_track(song_payload)["info"]
 
         [
-          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id), thread_url),
+          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id)),
           ElNino.Embeds.current_song_embed(
             song["title"],
             song["uri"],
             song["author"],
             song["artworkUrl"],
-            song["length"]
+            song["length"],
+            "Currently playing",
+            thread_url
           )
         ]
 
@@ -198,14 +226,15 @@ defmodule ElNino.InteractiveSongController do
         song = ElNino.Lavalink.Client.decode_track(song_payload)["info"]
 
         [
-          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id), thread_url),
+          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id)),
           ElNino.Embeds.current_song_embed(
             song["title"],
             song["uri"],
             song["author"],
             song["artworkUrl"],
             song["length"],
-            "Bot is paused."
+            "Bot is paused.",
+            thread_url
           )
         ]
     end
@@ -221,11 +250,23 @@ defmodule ElNino.InteractiveSongController do
   defp ensure_thread(guild_id) do
     case ElNino.ChannelStore.get_thread(guild_id) do
       {:ok, thread_id} ->
-        {:ok, thread_id}
+        if thread_exists?(thread_id) do
+          {:ok, thread_id}
+        else
+          Logger.warning(
+            "Commands thread #{thread_id} for guild #{guild_id} no longer exists. Creating a new one."
+          )
+
+          create_thread(guild_id)
+        end
 
       :not_found ->
         create_thread(guild_id)
     end
+  end
+
+  defp thread_exists?(thread_id) do
+    match?({:ok, _}, Nostrum.Api.Channel.get(thread_id))
   end
 
   defp create_thread(guild_id) do
@@ -239,7 +280,12 @@ defmodule ElNino.InteractiveSongController do
       ElNino.ChannelStore.put(guild_id, channel_id, thread.id)
 
       Nostrum.Api.Message.create(thread.id, %{
-        content: "This thread logs bot events for the manager channel."
+        embeds: [
+          ElNino.Embeds.two_liner_author_description(
+            "Commands Thread created.",
+            "This thread logs bot events for the manager channel."
+          )
+        ]
       })
 
       {:ok, thread.id}
