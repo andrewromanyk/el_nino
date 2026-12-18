@@ -15,6 +15,11 @@ defmodule ElNino.InteractiveSongController do
     GenServer.cast(via_tuple(guild_id), :terminate)
   end
 
+  def notify(guild_id, text) do
+    ensure_started(guild_id)
+    GenServer.cast(via_tuple(guild_id), {:notify, text})
+  end
+
   defp via_tuple(guild_id) do
     {:via, Registry, {GuildInteractiveSongControllerRegistry, {__MODULE__, guild_id}}}
   end
@@ -74,6 +79,27 @@ defmodule ElNino.InteractiveSongController do
     {:stop, :normal, state}
   end
 
+  @impl true
+  def handle_cast({:notify, text}, state) do
+    case ensure_thread(state.guild_id) do
+      {:ok, thread_id} ->
+        case Nostrum.Api.Message.create(thread_id, %{content: text}) do
+          {:ok, _} ->
+            :ok
+
+          {:error, reason} ->
+            Logger.error(
+              "Failed to log to commands thread for guild #{state.guild_id}: #{inspect(reason)}"
+            )
+        end
+
+      :error ->
+        :ok
+    end
+
+    {:noreply, state}
+  end
+
   defp edit_or_ensure(channel_id, nil, embeds, components) do
     case ensure_one_message(channel_id) do
       {:ok, %Nostrum.Struct.Message{id: id}} ->
@@ -106,6 +132,8 @@ defmodule ElNino.InteractiveSongController do
   end
 
   defp build_embeds(guild_id, state) do
+    thread_url = thread_url(guild_id)
+
     case state do
       {:not_connected, _, _} ->
         [
@@ -155,7 +183,7 @@ defmodule ElNino.InteractiveSongController do
         song = ElNino.Lavalink.Client.decode_track(song_payload)["info"]
 
         [
-          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id)),
+          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id), thread_url),
           ElNino.Embeds.current_song_embed(
             song["title"],
             song["uri"],
@@ -170,7 +198,7 @@ defmodule ElNino.InteractiveSongController do
         song = ElNino.Lavalink.Client.decode_track(song_payload)["info"]
 
         [
-          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id)),
+          ElNino.Embeds.queue_embed(ElNino.SongQueue.get_all(guild_id), thread_url),
           ElNino.Embeds.current_song_embed(
             song["title"],
             song["uri"],
@@ -180,6 +208,45 @@ defmodule ElNino.InteractiveSongController do
             "Bot is paused."
           )
         ]
+    end
+  end
+
+  defp thread_url(guild_id) do
+    case ensure_thread(guild_id) do
+      {:ok, thread_id} -> "https://discord.com/channels/#{guild_id}/#{thread_id}"
+      :error -> nil
+    end
+  end
+
+  defp ensure_thread(guild_id) do
+    case ElNino.ChannelStore.get_thread(guild_id) do
+      {:ok, thread_id} ->
+        {:ok, thread_id}
+
+      :not_found ->
+        create_thread(guild_id)
+    end
+  end
+
+  defp create_thread(guild_id) do
+    with {:ok, channel_id} <- ElNino.ChannelStore.get(guild_id),
+         {:ok, thread} <-
+           Nostrum.Api.Thread.create(channel_id, %{
+             name: "Commands Thread",
+             type: 11,
+             auto_archive_duration: 10080
+           }) do
+      ElNino.ChannelStore.put(guild_id, channel_id, thread.id)
+
+      Nostrum.Api.Message.create(thread.id, %{
+        content: "This thread logs bot events for the manager channel."
+      })
+
+      {:ok, thread.id}
+    else
+      error ->
+        Logger.error("Failed to ensure commands thread for guild #{guild_id}: #{inspect(error)}")
+        :error
     end
   end
 

@@ -92,7 +92,14 @@ defmodule ElNino.Commands.CreateManagerChannel do
         ]
       })
 
-    ElNino.ChannelStore.put(guild_id, channel.id)
+    {:ok, thread} =
+      Nostrum.Api.Thread.create(channel.id, %{
+        name: "Commands Thread",
+        type: 11,
+        auto_archive_duration: 10080
+      })
+
+    ElNino.ChannelStore.put(guild_id, channel.id, thread.id)
 
     ElNino.Response.response_with_embed(
       interaction,
@@ -103,11 +110,6 @@ defmodule ElNino.Commands.CreateManagerChannel do
       channel.id,
       "Placeholder message for the manager channel. This channel is used to manage the bot's music playback."
     )
-
-    Nostrum.Api.Thread.create(channel.id, %{
-      name: "Commands Thread",
-      type: 11
-    })
 
     ElNino.InteractiveSongController.update_state(guild_id, {:not_connected, nil, false})
   end

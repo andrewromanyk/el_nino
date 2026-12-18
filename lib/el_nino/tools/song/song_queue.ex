@@ -37,7 +37,11 @@ defmodule ElNino.SongQueue do
   end
 
   def get_all(guild_id) do
-    Agent.get(via_guild_queue_registry(guild_id), fn queue -> Enum.to_list(queue) end)
+    try do
+      Agent.get(via_guild_queue_registry(guild_id), fn queue -> Enum.to_list(queue) end)
+    catch
+      :exit, _ -> []
+    end
   end
 
   def clear(guild_id) do

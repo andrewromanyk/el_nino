@@ -88,25 +88,16 @@ defmodule ElNino.Lavalink.Socket do
         "type" => "TrackExceptionEvent",
         "guildId" => guild_id_str,
         "track" => track,
-        "exception" => _exception
+        "exception" => exception
       } = _event ->
-        Logger.info("Track exception in guild #{guild_id_str}.")
+        Logger.info(
+          "Track exception in guild #{guild_id_str}: #{exception["message"] || "unknown reason"}"
+        )
 
-        channel =
-          ElNino.Discord.Common.get_last_channel_of_interaction(String.to_integer(guild_id_str))
-
-        if channel do
-          ElNino.Response.message_with_embed(
-            channel,
-            ElNino.Embeds.one_liner_author(
-              "Could not play track '#{track["info"]["title"]}'. Probably age-restricted. Playing next song."
-            )
-          )
-        else
-          Logger.warning(
-            "No channel found for guild #{guild_id_str} to send track exception message."
-          )
-        end
+        ElNino.InteractiveSongController.notify(
+          String.to_integer(guild_id_str),
+          "Could not play track '#{track["info"]["title"]}'. Reason: #{exception["message"] || "unknown"}"
+        )
 
         {:ok, state}
 

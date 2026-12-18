@@ -84,64 +84,73 @@ defmodule ElNino.Embeds do
     |> Embed.put_thumbnail(artwork_url)
   end
 
-  def queue_embed(queue, color \\ Colors.warn_color()) do
-    case queue do
-      [] ->
-        %Embed{}
-        |> Embed.put_title("Current Queue")
-        |> Embed.put_description("The queue is currently empty.")
-        |> Embed.put_color(color)
-
-      _ ->
-        old_len = length(queue)
-        queue = Enum.take(queue, 6)
-        new_len = length(queue)
-        overflow = old_len - new_len
-        [first | _] = tracks = ElNino.Lavalink.Client.decode_tracks(queue)
-
-        base_embed =
+  def queue_embed(queue, thread_url \\ nil, color \\ Colors.warn_color()) do
+    embed =
+      case queue do
+        [] ->
           %Embed{}
           |> Embed.put_title("Current Queue")
+          |> Embed.put_description("The queue is currently empty.")
           |> Embed.put_color(color)
-          |> Embed.put_thumbnail(first["info"]["artworkUrl"])
 
-        embed =
-          Enum.reduce(tracks, base_embed, fn track, current_embed ->
-            info = track["info"]
+        _ ->
+          old_len = length(queue)
+          queue = Enum.take(queue, 6)
+          new_len = length(queue)
+          overflow = old_len - new_len
+          [first | _] = tracks = ElNino.Lavalink.Client.decode_tracks(queue)
 
-            current_embed
-            |> Embed.put_field(
-              info["title"],
-              "[#{info["author"]}](#{info["uri"]})",
-              true
-            )
+          base_embed =
+            %Embed{}
+            |> Embed.put_title("Current Queue")
+            |> Embed.put_color(color)
+            |> Embed.put_thumbnail(first["info"]["artworkUrl"])
+
+          embed =
+            Enum.reduce(tracks, base_embed, fn track, current_embed ->
+              info = track["info"]
+
+              current_embed
+              |> Embed.put_field(
+                info["title"],
+                "[#{info["author"]}](#{info["uri"]})",
+                true
+              )
+              |> Embed.put_field(
+                "",
+                "",
+                true
+              )
+              |> Embed.put_field(
+                "Duration",
+                ElNino.Common.ms_to_str(info["length"]),
+                true
+              )
+              |> Embed.put_field(
+                "",
+                "",
+                false
+              )
+            end)
+
+          if overflow > 0 do
+            embed
             |> Embed.put_field(
               "",
-              "",
-              true
-            )
-            |> Embed.put_field(
-              "Duration",
-              ElNino.Common.ms_to_str(info["length"]),
-              true
-            )
-            |> Embed.put_field(
-              "",
-              "",
+              "And #{overflow} more tracks...",
               false
             )
-          end)
+          else
+            embed
+          end
+      end
 
-        if overflow > 0 do
-          embed
-          |> Embed.put_field(
-            "",
-            "And #{overflow} more tracks...",
-            false
-          )
-        else
-          embed
-        end
-    end
+    put_thread_link(embed, thread_url)
+  end
+
+  defp put_thread_link(embed, nil), do: embed
+
+  defp put_thread_link(embed, thread_url) do
+    Embed.put_field(embed, "", "[Commands Thread](#{thread_url})", false)
   end
 end

@@ -409,26 +409,20 @@ defmodule ElNino.SongManager do
           "SongManager: Bot was inactive and left the voice channel for Guild #{guild_id}."
         )
 
-        if channel = ElNino.Discord.Common.get_last_channel_of_interaction(state.guild_id) do
-          ElNino.Response.message_with_embed(
-            channel,
-            ElNino.Embeds.one_liner_author(
-              "Bot has been inactive for 10 minutes and has left the voice channel."
-            )
-          )
-        end
+        ElNino.InteractiveSongController.notify(
+          state.guild_id,
+          "Bot has been inactive for 5 minutes and has left the voice channel."
+        )
 
       _ ->
         Logger.info(
           "SongManager: Bot was forefully disconnected from the voice channel for Guild #{guild_id}. Cleaning up."
         )
 
-        if channel = ElNino.Discord.Common.get_last_channel_of_interaction(state.guild_id) do
-          ElNino.Response.message_with_embed(
-            channel,
-            ElNino.Embeds.one_liner_author("Bot has been kicked from the voice channel.")
-          )
-        end
+        ElNino.InteractiveSongController.notify(
+          state.guild_id,
+          "Bot has been kicked from the voice channel."
+        )
     end
 
     noreply_and_update(

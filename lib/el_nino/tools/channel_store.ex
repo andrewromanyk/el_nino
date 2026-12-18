@@ -25,12 +25,23 @@ defmodule ElNino.ChannelStore do
     :dets.close(state.table)
   end
 
-  def put(guild_id, channel_id) do
-    GenServer.call(__MODULE__, {:put, guild_id, channel_id})
+  def put(guild_id, channel_id, thread_id \\ nil) do
+    GenServer.call(__MODULE__, {:put, guild_id, %{channel_id: channel_id, thread_id: thread_id}})
   end
 
   def get(guild_id) do
-    GenServer.call(__MODULE__, {:get, guild_id})
+    case GenServer.call(__MODULE__, {:get, guild_id}) do
+      {:ok, %{channel_id: channel_id}} -> {:ok, channel_id}
+      {:ok, channel_id} -> {:ok, channel_id}
+      reply -> reply
+    end
+  end
+
+  def get_thread(guild_id) do
+    case GenServer.call(__MODULE__, {:get, guild_id}) do
+      {:ok, %{thread_id: thread_id}} when not is_nil(thread_id) -> {:ok, thread_id}
+      _ -> :not_found
+    end
   end
 
   @impl true
