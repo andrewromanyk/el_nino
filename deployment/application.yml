@@ -12,6 +12,7 @@ plugins:
     clients:
       - MUSIC
       - TVHTML5_SIMPLY
+      - TV
       - ANDROID_VR
       - WEB
     oauth:
